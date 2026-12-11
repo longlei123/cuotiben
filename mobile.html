@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>错题本 · 家长端</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234A7C59'/%3E%3Cpath d='M16 7l7 3v7c0 4.5-3 7.5-7 8-4-.5-7-3.5-7-8v-7z' fill='white'/%3E%3C/svg%3E" />
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- 引入 Lucide 图标库 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans SC"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            paper: '#F6F7F5',
+            sage: {
+              50: '#F2F7F4',
+              100: '#E1EDE6',
+              200: '#C3DBC9',
+              500: '#4A7C59',
+              600: '#3B6648',
+              700: '#2E5038',
+            },
+            slateink: '#242B26',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #EBEDE9;
+      color: #242B26;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* 桌面浏览器打开时居中模拟手机视口，真机全屏自适应 */
+    #mobile-viewport {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: #F6F7F5;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.06);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 交互式图片裁剪遮罩与选框样式 */
+    #crop-stage {
+      touch-action: none; /* 防止手指拖动裁剪框时页面跟着上下滚动 */
+      user-select: none;
+    }
+    #crop-box {
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.58);
+      border: 2px solid #4ADE80;
+      touch-action: none;
+    }
+    .crop-handle {
+      width: 24px;
+      height: 24px;
+      background: #FFFFFF;
+      border: 3px solid #4A7C59;
+      border-radius: 9999px;
+      position: absolute;
+      touch-action: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    /* 隐藏横向滚动条但保留滑动 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* ==========================================
+       PDF 导出 / 打印专用 A4 双栏样式 (@media print)
+       ========================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 12mm 14mm 12mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      #mobile-viewport, #crop-modal, #exam-sheet-modal, #toast-container {
+        display: none !important;
+      }
+      #print-pdf-container {
+        display: block !important;
+        width: 100% !important;
+      }
+      .pdf-two-columns {
+        column-count: 2;
+        column-gap: 7mm;
+        column-rule: 0.5pt solid #D1D5DB;
+      }
+      .pdf-question-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 5mm;
+        padding-bottom: 3mm;
+      }
+      .pdf-answer-page {
+        break-before: page;
+        page-break-before: always;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 移动端主视口容器 ==================== -->
+  <div id="mobile-viewport" class="pb-20">
+
+    <!-- 顶部状态与品牌栏 -->
+    <header class="sticky top-0 z-20 bg-[#F6F7F5]/95 backdrop-blur-md border-b border-stone-200/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-sage-500 text-white flex items-center justify-center shadow-xs">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-base font-bold tracking-tight text-slateink">错题本</h1>
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sage-100 text-sage-700">家长端</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== Tab 1：学情监控看板 ==================== -->
+    <main id="tab-view-monitor" class="p-4 space-y-4">
+      
+      <!-- 1. 核心攻克率与本周动态总览卡片 -->
+      <div class="bg-white rounded-3xl p-4 border border-stone-200/70 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-stone-500">孩子错题消化总进度</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="mon-mastery-rate" class="text-3xl font-bold text-slateink">0%</span>
+              <span id="mon-mastery-sub" class="text-xs text-sage-600 font-medium">已斩获 0 / 0 题</span>
+            </div>
+          </div>
+
+          <!-- 环形 SVG 进度指示器 -->
+          <div class="relative w-16 h-16 flex items-center justify-center">
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" stroke="#E5E7EB" stroke-width="6" fill="none" />
+              <circle id="mon-ring-circle" cx="32" cy="32" r="26" stroke="#4A7C59" stroke-width="6" fill="none"
+                stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" class="transition-all duration-700" />
+            </svg>
+            <i data-lucide="trending-up" class="w-5 h-5 text-sage-600 absolute"></i>
+          </div>
+        </div>
+
+        <!-- 三项关键指标宫格 -->
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-stone-100 text-center">
+          <div class="bg-rose-50/70 rounded-2xl py-2.5 px-1">
+            <p class="text-[11px] text-rose-700 font-medium">待攻克(积压)</p>
+            <p id="mon-pending-count" class="text-lg font-bold text-rose-600 mt-0.5">0</p>
+          </div>
+          <div class="bg-amber-50/70 rounded-2xl py-2.5 px-1">
+            <p class="text-[11px] text-amber-700 font-medium">攻克中(复盘)</p>
+            <p id="mon-learning-count" class="text-lg font-bold text-amber-600 mt-0.5">0</p>
+          </div>
+          <div class="bg-sage-50/80 rounded-2xl py-2.5 px-1">
+            <p class="text-[11px] text-sage-700 font-medium">已彻底掌握</p>
+            <p id="mon-mastered-count" class="text-lg font-bold text-sage-600 mt-0.5">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 学科薄弱点与高频错因分析 -->
+      <div class="bg-white rounded-3xl p-4 border border-stone-200/70 shadow-2xs space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slateink flex items-center gap-1.5">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-sage-600"></i>
+            学科薄弱点分布
+          </h2>
+          <span id="mon-top-reason" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">主要错因：暂无</span>
+        </div>
+
+        <!-- 动态渲染学科条形图 -->
+        <div id="mon-subject-bars" class="space-y-2.5 pt-1">
+          <!-- JS 动态填充 -->
+        </div>
+      </div>
+
+      <!-- 3. 家长重点关注：顽固未掌握错题预警 -->
+      <div class="bg-white rounded-3xl p-4 border border-stone-200/70 shadow-2xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slateink flex items-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
+              待攻克预警清单
+            </h2>
+            <p class="text-[11px] text-stone-400 mt-0.5">孩子尚未掌握的题目，建议周末组卷重练</p>
+          </div>
+          <button onclick="quickSelectAllPendingForExam()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sage-50 text-sage-700 active:bg-sage-100 transition">
+            一键全选组卷
+          </button>
+        </div>
+
+        <div id="mon-stubborn-list" class="space-y-2.5">
+          <!-- JS 动态填充顽固错题卡片 -->
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== Tab 2：拍照框选极速录题 ==================== -->
+    <main id="tab-view-capture" class="hidden p-4 space-y-4">
+      <div class="bg-white rounded-3xl p-4 border border-stone-200/70 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slateink">拍照框选录题</h2>
+            <p class="text-xs text-stone-500 mt-0.5">拍下整页试卷后，手指框选单道错题即可</p>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sage-50 text-sage-700">5秒极速录入</span>
+        </div>
+
+        <!-- 1. 题目原图拍照与框选裁剪区 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold text-slateink">1. 题目原图 <span class="text-rose-500">*</span></label>
+            <button type="button" id="btn-recrop-q" onclick="reopenCropModal('question')" class="hidden text-xs text-sage-600 font-semibold flex items-center gap-1">
+              <i data-lucide="crop" class="w-3.5 h-3.5"></i> 重新框选裁剪
+            </button>
+          </div>
+
+          <!-- 拍照 / 相册触发按钮 -->
+          <input type="file" id="cap-q-input" accept="image/*" class="hidden" onchange="onSelectRawPhoto(event, 'question')" />
+          <div id="cap-q-empty" onclick="document.getElementById('cap-q-input').click()" class="rounded-2xl border-2 border-dashed border-sage-400/70 bg-sage-50/40 py-8 px-4 text-center cursor-pointer active:bg-sage-50 transition">
+            <div class="w-12 h-12 rounded-2xl bg-sage-500 text-white flex items-center justify-center mx-auto mb-2.5 shadow-sm">
+              <i data-lucide="camera" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-bold text-slateink">点击拍照 或 从相册选试卷图</p>
+            <p class="text-xs text-stone-500 mt-1">选图后自动弹出「手指框选裁剪框」</p>
+          </div>
+
+          <!-- 裁剪完成后的题目缩略预览 -->
+          <div id="cap-q-preview-box" class="hidden relative rounded-2xl border border-stone-200 bg-stone-50 p-2 text-center">
+            <img id="cap-q-preview-img" src="" alt="裁剪后的题目" class="max-h-56 mx-auto rounded-xl object-contain" />
+            <div class="mt-2 flex justify-center gap-2">
+              <button type="button" onclick="reopenCropModal('question')" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-medium text-slateink flex items-center gap-1">
+                <i data-lucide="crop" class="w-3.5 h-3.5 text-sage-600"></i> 调整框选
+              </button>
+              <button type="button" onclick="document.getElementById('cap-q-input').click()" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-medium text-stone-600 flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重拍/重选
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 极简快捷标签：单手点选学科 -->
+        <div>
+          <label class="block text-xs font-bold text-slateink mb-2">2. 选择学科 <span class="text-rose-500">*</span></label>
+          <div id="cap-subject-grid" class="grid grid-cols-5 gap-1.5">
+            <!-- JS 动态渲染快捷学科按钮 -->
+          </div>
+        </div>
+
+        <!-- 3. 极简快捷标签：单手点选错因 -->
+        <div>
+          <label class="block text-xs font-bold text-slateink mb-2">3. 孩子错因归类 <span class="text-rose-500">*</span></label>
+          <div id="cap-reason-pills" class="flex flex-wrap gap-1.5">
+            <!-- JS 动态渲染快捷错因胶囊 -->
+          </div>
+        </div>
+
+        <!-- 4. 折叠选填项：答案框选/解析/家长备注（保持界面极简） -->
+        <div class="pt-2 border-t border-stone-100">
+          <button type="button" onclick="toggleOptionalCaptureFields()" class="w-full flex items-center justify-between py-1.5 text-xs font-semibold text-stone-600">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-sage-600"></i>
+              补充标准答案图 / 考点备注 (选填，可留给孩子填)
+            </span>
+            <i id="cap-opt-chevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+          </button>
+
+          <div id="cap-optional-panel" class="hidden space-y-3 pt-3">
+            <!-- 答案图拍照/框选 -->
+            <div>
+              <input type="file" id="cap-a-input" accept="image/*" class="hidden" onchange="onSelectRawPhoto(event, 'answer')" />
+              <div id="cap-a-empty" onclick="document.getElementById('cap-a-input').click()" class="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-3 text-center text-xs text-stone-500 cursor-pointer">
+                📷 点击拍标准答案 / 解析并框选 (选填)
+              </div>
+              <div id="cap-a-preview-box" class="hidden relative rounded-xl border border-stone-200 bg-stone-50 p-2 text-center">
+                <img id="cap-a-preview-img" src="" class="max-h-40 mx-auto rounded-lg object-contain" />
+                <div class="mt-1.5 flex justify-center gap-2">
+                  <button type="button" onclick="reopenCropModal('answer')" class="text-[11px] px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-medium">调整答案框选</button>
+                  <button type="button" onclick="clearAnswerPhoto()" class="text-[11px] px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-rose-600">移除</button>
+                </div>
+              </div>
+            </div>
+
+            <input type="text" id="cap-tag-input" placeholder="知识点或试卷名（如：期中第15题）" class="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-sage-500 focus:bg-white" />
+            <input type="text" id="cap-reflection-input" placeholder="家长批注/防坑提醒（如：注意单位换算）" class="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-sage-500 focus:bg-white" />
+          </div>
+        </div>
+
+        <!-- 保存按钮 -->
+        <button type="button" onclick="saveCapturedQuestion()" class="w-full py-3.5 rounded-2xl bg-sage-500 active:bg-sage-600 text-white text-sm font-bold shadow-md flex items-center justify-center gap-2 transition">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>保存错题并同步至错题库</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== Tab 3：错题组卷（由设置页面进入） ==================== -->
+    <main id="tab-view-library" class="hidden p-4 pb-24 space-y-3">
+      <!-- 顶部返回设置栏 -->
+      <div class="flex items-center justify-between bg-white px-3.5 py-2.5 rounded-2xl border border-stone-200/70">
+        <button onclick="switchMobileTab('settings')" class="flex items-center gap-1 text-xs font-semibold text-sage-700 active:opacity-70">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          <span>返回设置</span>
+        </button>
+        <span class="text-xs font-bold text-slateink">挑选错题并组卷</span>
+        <span class="w-14"></span>
+      </div>
+
+      <!-- 横向滑动学科筛选栏 -->
+      <div id="lib-subject-scroll" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <!-- JS 动态生成 -->
+      </div>
+
+      <!-- 状态过滤与全选快捷条 -->
+      <div class="bg-white px-3.5 py-2.5 rounded-2xl border border-stone-200/70 flex items-center justify-between gap-2">
+        <select id="lib-status-filter" onchange="renderMobileLibrary()" class="text-xs font-medium bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-slateink focus:outline-none">
+          <option value="ALL">全部状态</option>
+          <option value="待攻克">🔥 待攻克</option>
+          <option value="攻克中">⏳ 攻克中</option>
+          <option value="已掌握">✅ 已掌握</option>
+        </select>
+
+        <button onclick="selectFilteredForExam()" class="text-xs px-3 py-1.5 rounded-xl bg-stone-100 text-stone-700 font-medium active:bg-stone-200">
+          全选当前筛选入卷
+        </button>
+      </div>
+
+      <!-- 错题卡片流 -->
+      <div id="lib-card-list" class="space-y-3">
+        <!-- JS 动态渲染 -->
+      </div>
+
+      <!-- 组卷底部固定操作条（放在页面下方） -->
+      <div class="fixed bottom-16 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-20 px-4 pointer-events-none">
+        <div class="bg-white/95 backdrop-blur-md border border-stone-200 shadow-lg rounded-2xl px-4 py-2.5 flex items-center justify-between pointer-events-auto">
+          <div class="text-xs text-stone-600">
+            已选 <strong id="lib-exam-count" class="text-sage-600 text-sm">0</strong> 道题目入卷
+          </div>
+          <button onclick="openExamBuilderModal()" class="px-4 py-2 rounded-xl bg-sage-500 active:bg-sage-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>生成 A4 试卷 PDF</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== Tab 4：设置 ==================== -->
+    <main id="tab-view-settings" class="hidden p-4 space-y-3.5">
+      <h2 class="text-base font-bold text-slateink px-1">设置</h2>
+
+      <!-- 错题组卷入口卡片 -->
+      <div onclick="switchMobileTab('library')" class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs flex items-center justify-between cursor-pointer active:bg-stone-50 transition">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center shrink-0">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slateink">错题组卷</h3>
+            <p class="text-xs text-stone-500 mt-0.5">筛选或手动勾选错题，生成 A4 双栏试卷 PDF</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 whitespace-nowrap">已选 <span id="settings-exam-badge">0</span> 题</span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-stone-400"></i>
+        </div>
+      </div>
+
+      <!-- 数据备份与恢复 -->
+      <div class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs space-y-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1">
+            <h3 class="text-sm font-bold text-slateink">数据备份</h3>
+            <p class="text-xs text-stone-500 mt-0.5 leading-relaxed">错题存在本机浏览器里，清理缓存或换设备会丢失，建议定期导出备份</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="exportBackup()" class="flex-1 py-2.5 rounded-xl bg-sage-500 active:bg-sage-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>导出 JSON 备份</span>
+          </button>
+          <button type="button" onclick="document.getElementById('backup-import-input').click()" class="flex-1 py-2.5 rounded-xl bg-stone-100 active:bg-stone-200 text-stone-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>导入恢复</span>
+          </button>
+        </div>
+        <input type="file" id="backup-import-input" accept="application/json,.json" class="hidden" onchange="importBackup(event)" />
+
+        <p class="text-[11px] text-stone-400 text-center">当前共 <span id="backup-count" class="font-semibold text-stone-600">0</span> 道错题</p>
+      </div>
+
+      <!-- 版本号展示 -->
+      <div class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs flex items-center justify-between text-xs text-stone-500">
+        <span class="font-medium text-slateink">版本号</span>
+        <span class="font-mono bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg">v1.0.0</span>
+      </div>
+    </main>
+
+    <!-- ==================== 底部固定 3 Tab 拇指导航栏 ==================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 py-1.5 grid grid-cols-3 gap-1">
+      <button onclick="switchMobileTab('monitor')" id="mnav-monitor" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-xl text-sage-600 font-semibold">
+        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">学情监控</span>
+      </button>
+      <button onclick="switchMobileTab('capture')" id="mnav-capture" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-xl text-stone-500">
+        <i data-lucide="camera" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">拍照录题</span>
+      </button>
+      <button onclick="switchMobileTab('settings')" id="mnav-settings" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-xl text-stone-500">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== 交互式手指「框选裁剪图片」全屏模态框 ==================== -->
+  <div id="crop-modal" class="hidden fixed inset-0 z-50 bg-stone-950 flex flex-col justify-between">
+    <!-- 顶栏 -->
+    <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between border-b border-stone-800">
+      <button type="button" onclick="closeCropModal()" class="text-xs text-stone-300 px-2 py-1">取消</button>
+      <span id="crop-modal-title" class="text-sm font-bold">拖动绿框框选单道错题</span>
+      <button type="button" onclick="confirmCropSelection()" class="px-3.5 py-1.5 rounded-xl bg-sage-500 text-white text-xs font-bold">
+        确认裁剪
+      </button>
+    </div>
+
+    <!-- 中央画布裁剪舞台 -->
+    <div id="crop-stage" class="relative flex-1 flex items-center justify-center overflow-hidden p-4">
+      <div id="crop-img-wrapper" class="relative inline-block">
+        <img id="crop-source-img" src="" alt="待裁剪原图" class="max-h-[72vh] max-w-[92vw] block select-none pointer-events-none" />
+        <!-- 可拖拽与缩放的裁剪选框 -->
+        <div id="crop-box" class="absolute cursor-move" style="left: 10%; top: 20%; width: 80%; height: 40%;">
+          <!-- 辅助三分线 -->
+          <div class="w-full h-1/3 border-b border-white/30 pointer-events-none"></div>
+          <div class="w-full h-1/3 border-b border-white/30 pointer-events-none"></div>
+          <!-- 四角拖拽手柄 -->
+          <div class="crop-handle -top-3 -left-3" data-handle="nw"></div>
+          <div class="crop-handle -top-3 -right-3" data-handle="ne"></div>
+          <div class="crop-handle -bottom-3 -left-3" data-handle="sw"></div>
+          <div class="crop-handle -bottom-3 -right-3" data-handle="se"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部操作提示 -->
+    <div class="px-4 py-3 bg-stone-900 text-center text-xs text-stone-400 border-t border-stone-800">
+      拖动绿框中间可移动位置，拖动四角圆点可自由调整大小
+    </div>
+  </div>
+
+  <!-- ==================== A4 组卷与生成 PDF 弹出窗口 ==================== -->
+  <div id="exam-sheet-modal" class="hidden fixed inset-0 z-40 bg-stone-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-[#F6F7F5] w-full max-w-[480px] h-[92vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <!-- 顶栏 -->
+      <div class="bg-white px-4 py-3.5 border-b border-stone-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slateink flex items-center gap-1.5">
+          <i data-lucide="file-down" class="w-4 h-4 text-sage-600"></i>
+          生成 A4 重练卷 PDF
+        </h3>
+        <button onclick="closeExamBuilderModal()" class="p-1.5 rounded-xl bg-stone-100 text-stone-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 配置控制区 -->
+      <div class="p-4 bg-white border-b border-stone-200 space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-500 mb-1">试卷标题</label>
+          <input type="text" id="mobile-exam-title" value="周末错题专项巩固卷" oninput="renderMobileExamPreview()" class="w-full px-3 py-2 text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-sage-500" />
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-xs text-stone-700">
+            <input type="checkbox" id="mobile-exam-answers" checked onchange="renderMobileExamPreview()" class="rounded text-sage-600 w-4 h-4" />
+            <span>附带独立答案解析页</span>
+          </label>
+          <button onclick="clearMobileExamSelection()" class="text-xs text-rose-600 font-medium">
+            清空已选 (<span id="modal-exam-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- 试卷预览滚动区（缩放适配手机宽度查看） -->
+      <div class="flex-1 overflow-y-auto p-3 bg-stone-200/70">
+        <div id="mobile-exam-preview-box" class="bg-white rounded-xl shadow-sm p-4 text-black space-y-4">
+          <!-- 动态生成预览 -->
+        </div>
+      </div>
+
+      <!-- 底部一键生成 PDF 按钮 -->
+      <div class="p-4 bg-white border-t border-stone-200">
+        <button onclick="generateExamPDF()" class="w-full py-3 rounded-2xl bg-sage-500 active:bg-sage-600 text-white text-sm font-bold shadow-md flex items-center justify-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>生成 PDF / 调起系统打印保存</span>
+        </button>
+        <p class="text-[10px] text-center text-stone-400 mt-1.5">提示：在打印面板中选择「存储为 PDF」即可直接发微信打印</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 专属打印/导出 PDF 容器 ==================== -->
+  <div id="print-pdf-container" class="hidden"></div>
+
+  <!-- ==================== 轻量级 Toast 提示 ==================== -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-[400px]"></div>
+
+  <!-- ==================== 核心业务脚本 ==================== -->
+  <script>
+    // ==========================================
+    // 1. 与孩子端完全同构的数据常量与状态
+    // ==========================================
+    const SUBJECTS = ['数学', '物理', '化学', '生物', '语文', '英语', '历史', '地理', '道法/政治'];
+    const REASONS = ['粗心马虎', '概念/公式不清', '审题偏差', '思路卡壳', '计算失误'];
+
+    let allQuestions = [];
+    let selectedExamIds = new Set();
+    let libSubjectFilter = 'ALL';
+
+    // 拍照录题状态
+    let captureSubject = '数学';
+    let captureReason = '粗心马虎';
+    let rawPhotoDataUrl = '';
+    let croppedQuestionDataUrl = '';
+    let croppedAnswerDataUrl = '';
+    let currentCropTarget = 'question'; // 'question' | 'answer'
+
+    // ==========================================
+    // 2. IndexedDB 同库存储引擎（与孩子端 Schema 一致）
+    // ==========================================
+    const DB_NAME = 'SmartErrorBookDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'questions';
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function dbGetAll() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => {
+          const list = req.result || [];
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ==========================================
+    // 3. 初始化与内置示例数据
+    // ==========================================
+    window.onload = async function () {
+      await initDB();
+      allQuestions = await dbGetAll();
+
+      if (allQuestions.length === 0 && !localStorage.getItem('parent_mobile_seeded')) {
+        await seedInitialQuestions();
+        localStorage.setItem('parent_mobile_seeded', '1');
+      }
+
+      initCaptureQuickTags();
+      initLibrarySubjectBar();
+      initCropBoxInteractions();
+      refreshAllMobileViews();
+      lucide.createIcons();
+    };
+
+    function refreshAllMobileViews() {
+      renderMonitorDashboard();
+      renderMobileLibrary();
+      updateExamCountBadges();
+      updateBackupHint();
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // 数据备份：导出 / 导入 JSON
+    // ==========================================
+    const BACKUP_STATUSES = ['待攻克', '攻克中', '已掌握'];
+
+    function updateBackupHint() {
+      const el = document.getElementById('backup-count');
+      if (el) el.textContent = allQuestions.length;
+    }
+
+    function exportBackup() {
+      if (allQuestions.length === 0) {
+        showToast('还没有错题可以备份', 'info');
+        return;
+      }
+      const payload = {
+        app: '错题本·家长端',
+        schema: 'SmartErrorBookDB/v1',
+        exportedAt: new Date().toISOString(),
+        count: allQuestions.length,
+        questions: allQuestions,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `错题本备份-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已导出 ${allQuestions.length} 道错题`, 'success');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          // 兼容两种格式：{questions:[...]} 或 直接是数组
+          const list = Array.isArray(parsed) ? parsed : parsed && parsed.questions;
+          if (!Array.isArray(list)) throw new Error('文件里没有找到错题数组');
+
+          const valid = list.filter((q) => q && q.id && q.subject && q.questionImg);
+          if (valid.length === 0) throw new Error('没有可识别的错题记录');
+
+          const existIds = new Set(allQuestions.map((q) => q.id));
+          let added = 0;
+          let updated = 0;
+
+          for (const q of valid) {
+            const item = {
+              id: String(q.id),
+              subject: q.subject || '其他',
+              reason: q.reason || '粗心马虎',
+              status: BACKUP_STATUSES.includes(q.status) ? q.status : '待攻克',
+              questionImg: q.questionImg || '',
+              answerImg: q.answerImg || '',
+              answerText: q.answerText || '',
+              tag: q.tag || '',
+              reflection: q.reflection || '',
+              createdAt: Number(q.createdAt) || Date.now(),
+            };
+            await dbPut(item);
+            if (existIds.has(item.id)) updated++;
+            else added++;
+          }
+
+          allQuestions = await dbGetAll();
+          selectedExamIds = new Set([...selectedExamIds].filter((id) => allQuestions.some((q) => q.id === id)));
+          refreshAllMobileViews();
+          showToast(`导入完成：新增 ${added} 道，覆盖 ${updated} 道`, 'success');
+        } catch (err) {
+          showToast(`导入失败：${err.message}`, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.onerror = () => {
+        showToast('读取文件失败', 'error');
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function switchMobileTab(tabName) {
+      const views = ['monitor', 'capture', 'library', 'settings'];
+      //当进入组卷子页面时，底部高亮保持在“设置”标签上
+      const activeNavKey = tabName === 'library' ? 'settings' : tabName;
+
+      views.forEach(v => {
+        const el = document.getElementById(`tab-view-${v}`);
+        if (el) {
+          el.classList.toggle('hidden', v !== tabName);
+        }
+      });
+
+      ['monitor', 'capture', 'settings'].forEach(navKey => {
+        const btn = document.getElementById(`mnav-${navKey}`);
+        if (!btn) return;
+        if (navKey === activeNavKey) {
+          btn.classList.add('text-sage-600', 'font-semibold');
+          btn.classList.remove('text-stone-500');
+        } else {
+          btn.classList.remove('text-sage-600', 'font-semibold');
+          btn.classList.add('text-stone-500');
+        }
+      });
+
+      refreshAllMobileViews();
+    }
+
+    // ==========================================
+    // 4. Tab 1：家长学情监控看板渲染
+    // ==========================================
+    function renderMonitorDashboard() {
+      const total = allQuestions.length;
+      const pendingList = allQuestions.filter(q => q.status === '待攻克');
+      const learningList = allQuestions.filter(q => q.status === '攻克中');
+      const masteredList = allQuestions.filter(q => q.status === '已掌握');
+
+      const rate = total === 0 ? 0 : Math.round((masteredList.length / total) * 100);
+
+      document.getElementById('mon-mastery-rate').textContent = `${rate}%`;
+      document.getElementById('mon-mastery-sub').textContent = `已斩获 ${masteredList.length} / ${total} 题`;
+      document.getElementById('mon-pending-count').textContent = pendingList.length;
+      document.getElementById('mon-learning-count').textContent = learningList.length;
+      document.getElementById('mon-mastered-count').textContent = masteredList.length;
+
+      // 更新环形 SVG 进度条 (周长 2 * PI * 26 ≈ 163.36)
+      const circumference = 163.36;
+      const offset = circumference - (rate / 100) * circumference;
+      document.getElementById('mon-ring-circle').style.strokeDashoffset = offset;
+
+      // 计算高频错因
+      const reasonCounts = {};
+      allQuestions.forEach(q => {
+        reasonCounts[q.reason] = (reasonCounts[q.reason] || 0) + 1;
+      });
+      const sortedReasons = Object.entries(reasonCounts).sort((a, b) => b[1] - a[1]);
+      document.getElementById('mon-top-reason').textContent = sortedReasons.length > 0
+        ? `高频错因：${sortedReasons[0][0]} (${sortedReasons[0][1]}题)`
+        : '高频错因：暂无';
+
+      // 计算各学科未掌握 vs 总题数分布
+      const subMap = {};
+      allQuestions.forEach(q => {
+        if (!subMap[q.subject]) subMap[q.subject] = { total: 0, unmastered: 0 };
+        subMap[q.subject].total++;
+        if (q.status !== '已掌握') subMap[q.subject].unmastered++;
+      });
+
+      const subBarsContainer = document.getElementById('mon-subject-bars');
+      const subEntries = Object.entries(subMap).sort((a, b) => b[1].unmastered - a[1].unmastered);
+
+      if (subEntries.length === 0) {
+        subBarsContainer.innerHTML = `<p class="text-xs text-stone-400 text-center py-4">暂无学科错题数据</p>`;
+      } else {
+        subBarsContainer.innerHTML = subEntries.map(([sub, stat]) => {
+          const unmasteredPct = Math.round((stat.unmastered / stat.total) * 100);
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-semibold text-slateink">${sub}</span>
+                <span class="text-stone-500">未掌握 <strong class="text-rose-600">${stat.unmastered}</strong> / 共 ${stat.total} 题</span>
+              </div>
+              <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                <div class="h-full bg-rose-400 rounded-full transition-all duration-500" style="width: ${unmasteredPct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 渲染顽固待攻克预警列表
+      const stubbornContainer = document.getElementById('mon-stubborn-list');
+      if (pendingList.length === 0) {
+        stubbornContainer.innerHTML = `
+          <div class="bg-sage-50/70 rounded-2xl p-4 text-center text-xs text-sage-700 font-medium">
+            🎉 太棒了！孩子当前没有积压的「待攻克」错题
+          </div>
+        `;
+      } else {
+        stubbornContainer.innerHTML = pendingList.map(q => {
+          const isSelected = selectedExamIds.has(q.id);
+          return `
+            <div class="p-3 rounded-2xl border border-stone-200/80 bg-stone-50/50 flex items-center gap-3">
+              <img src="${q.questionImg}" class="w-20 h-16 rounded-xl object-contain border border-stone-200 bg-white shrink-0 p-0.5" />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sage-100 text-sage-700">${q.subject}</span>
+                  <span class="text-[11px] text-rose-600 font-medium truncate">${q.reason}</span>
+                </div>
+                <p class="text-xs text-slateink font-medium truncate mt-1">${q.tag || '未标注知识点'}</p>
+              </div>
+              <button onclick="toggleMobileExamId('${q.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition ${isSelected ? 'bg-sage-500 text-white' : 'bg-white border border-stone-200 text-stone-600'}">
+                ${isSelected ? '已入卷' : '+ 入卷'}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function quickSelectAllPendingForExam() {
+      const pending = allQuestions.filter(q => q.status !== '已掌握');
+      if (pending.length === 0) {
+        showToast('当前没有未掌握的错题可加入试卷', 'info');
+        return;
+      }
+      pending.forEach(q => selectedExamIds.add(q.id));
+      refreshAllMobileViews();
+      showToast(`已将 ${pending.length} 道未掌握错题加入重练卷！`, 'success');
+      openExamBuilderModal();
+    }
+
+    // ==========================================
+    // 5. Tab 2：拍照 + 手指框选裁剪 + 快捷标签录题
+    // ==========================================
+    function initCaptureQuickTags() {
+      const subGrid = document.getElementById('cap-subject-grid');
+      subGrid.innerHTML = SUBJECTS.map(sub => {
+        const shortName = sub === '道法/政治' ? '道法' : sub;
+        const active = sub === captureSubject;
+        return `
+          <button type="button" onclick="selectCaptureSubject('${sub}')" data-cap-sub="${sub}"
+            class="cap-sub-btn py-2 rounded-xl text-xs font-semibold border transition ${active ? 'bg-sage-500 text-white border-sage-500 shadow-2xs' : 'bg-stone-50 text-stone-700 border-stone-200'}">
+            ${shortName}
+          </button>
+        `;
+      }).join('');
+
+      const reasonBox = document.getElementById('cap-reason-pills');
+      reasonBox.innerHTML = REASONS.map(r => {
+        const active = r === captureReason;
+        return `
+          <button type="button" onclick="selectCaptureReason('${r}')" data-cap-reason="${r}"
+            class="cap-reason-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'bg-amber-500 text-white border-amber-500 shadow-2xs' : 'bg-stone-50 text-stone-700 border-stone-200'}">
+            ${r}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCaptureSubject(sub) {
+      captureSubject = sub;
+      document.querySelectorAll('.cap-sub-btn').forEach(btn => {
+        const active = btn.dataset.capSub === sub;
+        btn.className = `cap-sub-btn py-2 rounded-xl text-xs font-semibold border transition ${active ? 'bg-sage-500 text-white border-sage-500 shadow-2xs' : 'bg-stone-50 text-stone-700 border-stone-200'}`;
+      });
+    }
+
+    function selectCaptureReason(reason) {
+      captureReason = reason;
+      document.querySelectorAll('.cap-reason-btn').forEach(btn => {
+        const active = btn.dataset.capReason === reason;
+        btn.className = `cap-reason-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'bg-amber-500 text-white border-amber-500 shadow-2xs' : 'bg-stone-50 text-stone-700 border-stone-200'}`;
+      });
+    }
+
+    function toggleOptionalCaptureFields() {
+      const panel = document.getElementById('cap-optional-panel');
+      const chev = document.getElementById('cap-opt-chevron');
+      panel.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    // 选择图片后立即进入手指框选裁剪模态框
+    function onSelectRawPhoto(event, target) {
+      const file = event.target.files[0];
+      if (!file) return;
+      currentCropTarget = target;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        rawPhotoDataUrl = e.target.result;
+        openCropModalWithImage(rawPhotoDataUrl, target);
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function reopenCropModal(target) {
+      currentCropTarget = target;
+      const src = target === 'question' ? (rawPhotoDataUrl || croppedQuestionDataUrl) : (rawPhotoDataUrl || croppedAnswerDataUrl);
+      if (!src) return;
+      openCropModalWithImage(src, target);
+    }
+
+    function openCropModalWithImage(dataUrl, target) {
+      const modal = document.getElementById('crop-modal');
+      const img = document.getElementById('crop-source-img');
+      const box = document.getElementById('crop-box');
+      document.getElementById('crop-modal-title').textContent = target === 'question' ? '拖动绿框框选【题目区域】' : '拖动绿框框选【答案区域】';
+
+      img.onload = () => {
+        // 默认居中覆盖 84% 宽度、42% 高度的框选区域
+        box.style.left = '8%';
+        box.style.top = '22%';
+        box.style.width = '84%';
+        box.style.height = '42%';
+      };
+      img.src = dataUrl;
+      modal.classList.remove('hidden');
+    }
+
+    function closeCropModal() {
+      document.getElementById('crop-modal').classList.add('hidden');
+    }
+
+    // 触摸与鼠标通用的框选拖拽/四向缩放交互
+    function initCropBoxInteractions() {
+      const box = document.getElementById('crop-box');
+      const wrapper = document.getElementById('crop-img-wrapper');
+      let mode = null; // 'move' | 'nw' | 'ne' | 'sw' | 'se'
+      let startX = 0, startY = 0;
+      let startLeft = 0, startTop = 0, startWidth = 0, startHeight = 0;
+
+      function getClientXY(e) {
+        if (e.touches && e.touches.length > 0) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      function onStart(e) {
+        const handle = e.target.dataset.handle;
+        mode = handle || 'move';
+        const pt = getClientXY(e);
+        startX = pt.x;
+        startY = pt.y;
+        startLeft = box.offsetLeft;
+        startTop = box.offsetTop;
+        startWidth = box.offsetWidth;
+        startHeight = box.offsetHeight;
+        e.preventDefault();
+      }
+
+      function onMove(e) {
+        if (!mode) return;
+        const pt = getClientXY(e);
+        const dx = pt.x - startX;
+        const dy = pt.y - startY;
+        const maxW = wrapper.clientWidth;
+        const maxH = wrapper.clientHeight;
+        const minSize = 44;
+
+        let newLeft = startLeft;
+        let newTop = startTop;
+        let newWidth = startWidth;
+        let newHeight = startHeight;
+
+        if (mode === 'move') {
+          newLeft = Math.max(0, Math.min(maxW - startWidth, startLeft + dx));
+          newTop = Math.max(0, Math.min(maxH - startHeight, startTop + dy));
+        } else {
+          if (mode.includes('e')) {
+            newWidth = Math.max(minSize, Math.min(maxW - startLeft, startWidth + dx));
+          }
+          if (mode.includes('s')) {
+            newHeight = Math.max(minSize, Math.min(maxH - startTop, startHeight + dy));
+          }
+          if (mode.includes('w')) {
+            const possibleLeft = Math.max(0, Math.min(startLeft + startWidth - minSize, startLeft + dx));
+            newWidth = startWidth + (startLeft - possibleLeft);
+            newLeft = possibleLeft;
+          }
+          if (mode.includes('n')) {
+            const possibleTop = Math.max(0, Math.min(startTop + startHeight - minSize, startTop + dy));
+            newHeight = startHeight + (startTop - possibleTop);
+            newTop = possibleTop;
+          }
+        }
+
+        box.style.left = `${newLeft}px`;
+        box.style.top = `${newTop}px`;
+        box.style.width = `${newWidth}px`;
+        box.style.height = `${newHeight}px`;
+      }
+
+      function onEnd() {
+        mode = null;
+      }
+
+      box.addEventListener('mousedown', onStart);
+      box.addEventListener('touchstart', onStart, { passive: false });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    // 执行真实像素级裁剪并压缩
+    function confirmCropSelection() {
+      const img = document.getElementById('crop-source-img');
+      const box = document.getElementById('crop-box');
+
+      const displayW = img.clientWidth;
+      const displayH = img.clientHeight;
+      if (!displayW || !displayH) return;
+
+      const scaleX = img.naturalWidth / displayW;
+      const scaleY = img.naturalHeight / displayH;
+
+      const sx = box.offsetLeft * scaleX;
+      const sy = box.offsetTop * scaleY;
+      const sWidth = box.offsetWidth * scaleX;
+      const sHeight = box.offsetHeight * scaleY;
+
+      // 限制最大导出宽度为 1200px，兼顾清晰度与存储体积
+      const maxOutW = 1200;
+      const outScale = sWidth > maxOutW ? maxOutW / sWidth : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(sWidth * outScale);
+      canvas.height = Math.round(sHeight * outScale);
+
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+
+      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+
+      if (currentCropTarget === 'question') {
+        croppedQuestionDataUrl = croppedDataUrl;
+        document.getElementById('cap-q-preview-img').src = croppedDataUrl;
+        document.getElementById('cap-q-empty').classList.add('hidden');
+        document.getElementById('cap-q-preview-box').classList.remove('hidden');
+        document.getElementById('btn-recrop-q').classList.remove('hidden');
+      } else {
+        croppedAnswerDataUrl = croppedDataUrl;
+        document.getElementById('cap-a-preview-img').src = croppedDataUrl;
+        document.getElementById('cap-a-empty').classList.add('hidden');
+        document.getElementById('cap-a-preview-box').classList.remove('hidden');
+      }
+
+      closeCropModal();
+      showToast('裁剪完成！', 'success');
+    }
+
+    function clearAnswerPhoto() {
+      croppedAnswerDataUrl = '';
+      document.getElementById('cap-a-preview-box').classList.add('hidden');
+      document.getElementById('cap-a-empty').classList.remove('hidden');
+    }
+
+    async function saveCapturedQuestion() {
+      if (!croppedQuestionDataUrl) {
+        showToast('请先拍照并框选「题目原图」', 'error');
+        return;
+      }
+
+      const newItem = {
+        id: 'q_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        subject: captureSubject,
+        reason: captureReason,
+        status: '待攻克',
+        questionImg: croppedQuestionDataUrl,
+        answerImg: croppedAnswerDataUrl,
+        answerText: '',
+        tag: document.getElementById('cap-tag-input').value.trim(),
+        reflection: document.getElementById('cap-reflection-input').value.trim(),
+        createdAt: Date.now()
+      };
+
+      await dbPut(newItem);
+      allQuestions.unshift(newItem);
+
+      // 重置拍照表单
+      croppedQuestionDataUrl = '';
+      croppedAnswerDataUrl = '';
+      rawPhotoDataUrl = '';
+      document.getElementById('cap-q-preview-box').classList.add('hidden');
+      document.getElementById('cap-q-empty').classList.remove('hidden');
+      document.getElementById('btn-recrop-q').classList.add('hidden');
+      clearAnswerPhoto();
+      document.getElementById('cap-tag-input').value = '';
+      document.getElementById('cap-reflection-input').value = '';
+
+      refreshAllMobileViews();
+      showToast('已收录！孩子端可立即复习', 'success');
+      switchMobileTab('monitor');
+    }
+
+    // ==========================================
+    // 6. Tab 3：错题库管理与组卷勾选
+    // ==========================================
+    function initLibrarySubjectBar() {
+      const bar = document.getElementById('lib-subject-scroll');
+      const items = ['ALL', ...SUBJECTS];
+      bar.innerHTML = items.map(sub => `
+        <button onclick="setMobileLibSubject('${sub}')" data-lib-sub="${sub}"
+          class="mlib-sub-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${sub === 'ALL' ? 'bg-sage-500 text-white' : 'bg-white text-stone-600 border border-stone-200'}">
+          ${sub === 'ALL' ? '全部' : sub}
+        </button>
+      `).join('');
+    }
+
+    function setMobileLibSubject(sub) {
+      libSubjectFilter = sub;
+      document.querySelectorAll('.mlib-sub-btn').forEach(btn => {
+        const active = btn.dataset.libSub === sub;
+        btn.className = `mlib-sub-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'bg-sage-500 text-white' : 'bg-white text-stone-600 border border-stone-200'}`;
+      });
+      renderMobileLibrary();
+    }
+
+    function getFilteredMobileQuestions() {
+      const statusVal = document.getElementById('lib-status-filter').value;
+      return allQuestions.filter(q => {
+        if (libSubjectFilter !== 'ALL' && q.subject !== libSubjectFilter) return false;
+        if (statusVal !== 'ALL' && q.status !== statusVal) return false;
+        return true;
+      });
+    }
+
+    function renderMobileLibrary() {
+      const list = getFilteredMobileQuestions();
+      const container = document.getElementById('lib-card-list');
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-dashed border-stone-300">
+            <p class="text-sm font-semibold text-slateink">暂无符合条件的错题</p>
+            <button onclick="switchMobileTab('capture')" class="mt-3 px-4 py-2 rounded-xl bg-sage-500 text-white text-xs font-semibold">去拍照录题</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(q => {
+        const isChecked = selectedExamIds.has(q.id);
+        const statusColor = q.status === '已掌握' ? 'text-sage-600 bg-sage-50' : (q.status === '攻克中' ? 'text-amber-600 bg-amber-50' : 'text-rose-600 bg-rose-50');
+        return `
+          <div class="bg-white rounded-3xl p-3.5 border ${isChecked ? 'border-sage-500 ring-2 ring-sage-500/20' : 'border-stone-200/80'} shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-sage-100 text-sage-700">${q.subject}</span>
+                <span class="px-2 py-0.5 rounded-lg text-xs bg-stone-100 text-stone-600">${q.reason}</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${statusColor}">${q.status}</span>
+              </div>
+              <button onclick="toggleMobileExamId('${q.id}')" class="px-2.5 py-1 rounded-xl text-xs font-semibold transition ${isChecked ? 'bg-sage-500 text-white' : 'bg-stone-100 text-stone-600'}">
+                ${isChecked ? '✓ 已入卷' : '+ 入卷'}
+              </button>
+            </div>
+
+            <div class="bg-stone-50 rounded-2xl p-2 flex justify-center">
+              <img src="${q.questionImg}" class="max-h-44 object-contain rounded-lg" />
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-stone-400 pt-0.5">
+              <span>${q.tag ? `🏷️ ${q.tag}` : new Date(q.createdAt).toLocaleDateString('zh-CN')}</span>
+              <button onclick="deleteMobileQuestion('${q.id}')" class="text-stone-400 active:text-rose-600 px-1.5 py-0.5">删除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteMobileQuestion(id) {
+      await dbDelete(id);
+      allQuestions = allQuestions.filter(q => q.id !== id);
+      selectedExamIds.delete(id);
+      refreshAllMobileViews();
+      showToast('已删除该错题', 'info');
+    }
+
+    function toggleMobileExamId(id) {
+      if (selectedExamIds.has(id)) {
+        selectedExamIds.delete(id);
+      } else {
+        selectedExamIds.add(id);
+      }
+      refreshAllMobileViews();
+    }
+
+    function selectFilteredForExam() {
+      const list = getFilteredMobileQuestions();
+      list.forEach(q => selectedExamIds.add(q.id));
+      refreshAllMobileViews();
+      showToast(`已勾选 ${list.length} 道题目加入试卷`, 'success');
+    }
+
+    function updateExamCountBadges() {
+      const c = selectedExamIds.size;
+      const libCountEl = document.getElementById('lib-exam-count');
+      const modalCountEl = document.getElementById('modal-exam-count');
+      const settingsBadgeEl = document.getElementById('settings-exam-badge');
+      if (libCountEl) libCountEl.textContent = c;
+      if (modalCountEl) modalCountEl.textContent = c;
+      if (settingsBadgeEl) settingsBadgeEl.textContent = c;
+    }
+
+    // ==========================================
+    // 7. 组卷与生成 A4 双栏 PDF 逻辑
+    // ==========================================
+    function openExamBuilderModal() {
+      document.getElementById('exam-sheet-modal').classList.remove('hidden');
+      renderMobileExamPreview();
+      lucide.createIcons();
+    }
+
+    function closeExamBuilderModal() {
+      document.getElementById('exam-sheet-modal').classList.add('hidden');
+    }
+
+    function clearMobileExamSelection() {
+      selectedExamIds.clear();
+      refreshAllMobileViews();
+      renderMobileExamPreview();
+      showToast('已清空已选题目', 'info');
+    }
+
+    function buildMobileExamHTML() {
+      const title = document.getElementById('mobile-exam-title').value.trim() || '周末错题专项巩固卷';
+      const includeAnswers = document.getElementById('mobile-exam-answers').checked;
+      const selectedList = allQuestions.filter(q => selectedExamIds.has(q.id));
+
+      if (selectedList.length === 0) {
+        return `
+          <div class="py-16 text-center text-stone-400">
+            <p class="text-sm font-semibold text-stone-600">暂未选择任何题目</p>
+            <p class="text-xs mt-1">请在「错题组卷」中勾选题目后生成试卷</p>
+          </div>
+        `;
+      }
+
+      const todayStr = new Date().toLocaleDateString('zh-CN');
+      let html = `
+        <div class="border-b-2 border-black pb-2.5 mb-3 text-center">
+          <h1 class="text-base font-bold text-black">${title}</h1>
+          <div class="flex justify-center gap-4 text-[11px] text-stone-700 mt-1.5">
+            <span>日期：${todayStr}</span>
+            <span>题量：${selectedList.length} 题</span>
+            <span>姓名：________</span>
+          </div>
+        </div>
+        <div class="pdf-two-columns space-y-3">
+      `;
+
+      selectedList.forEach((q, idx) => {
+        html += `
+          <div class="pdf-question-item border-b border-dashed border-stone-300 pb-2">
+            <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+              <span>第 ${idx + 1} 题 [${q.subject}]</span>
+              <span class="font-normal text-stone-500 text-[10px]">原错因：${q.reason}</span>
+            </div>
+            <img src="${q.questionImg}" class="max-w-full max-h-[60mm] object-contain my-1" />
+            <div class="h-10"></div>
+          </div>
+        `;
+      });
+
+      html += `</div>`;
+
+      if (includeAnswers) {
+        html += `
+          <div class="pdf-answer-page pt-4 mt-6 border-t-2 border-black">
+            <div class="text-center border-b border-black pb-1.5 mb-3">
+              <h2 class="text-sm font-bold">【参考答案与解析】—— ${title}</h2>
+            </div>
+            <div class="pdf-two-columns text-[11px] space-y-2.5">
+        `;
+
+        selectedList.forEach((q, idx) => {
+          html += `
+            <div class="pdf-question-item bg-stone-50 p-2 rounded border border-stone-200">
+              <p class="font-bold text-black mb-1">第 ${idx + 1} 题（${q.subject} · ${q.reason}）</p>
+              ${q.reflection ? `<p class="text-stone-700 mb-1"><strong>提示：</strong>${q.reflection}</p>` : ''}
+              ${q.answerText ? `<p class="text-black whitespace-pre-wrap mb-1">${q.answerText}</p>` : ''}
+              ${q.answerImg ? `<img src="${q.answerImg}" class="max-w-full max-h-[50mm] object-contain mt-1" />` : ''}
+              ${(!q.answerText && !q.answerImg) ? `<p class="text-stone-400 italic">（暂无录入解析）</p>` : ''}
+            </div>
+          `;
+        });
+
+        html += `</div></div>`;
+      }
+
+      return html;
+    }
+
+    function renderMobileExamPreview() {
+      const box = document.getElementById('mobile-exam-preview-box');
+      if (box) box.innerHTML = buildMobileExamHTML();
+    }
+
+    function generateExamPDF() {
+      if (selectedExamIds.size === 0) {
+        showToast('请先选择至少 1 道题目再生成 PDF', 'error');
+        return;
+      }
+      const printBox = document.getElementById('print-pdf-container');
+      printBox.innerHTML = buildMobileExamHTML();
+      setTimeout(() => {
+        window.print();
+      }, 200);
+    }
+
+    // ==========================================
+    // 8. 内置初始示例错题与 Toast 提示工具
+    // ==========================================
+    function createDemoSvgDataUrl(titleText, bodyText) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="600" height="220" viewBox="0 0 600 220">
+          <rect width="600" height="220" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+          <text x="24" y="48" font-family="sans-serif" font-size="18" font-weight="bold" fill="#1E293B">${titleText}</text>
+          <text x="24" y="92" font-family="sans-serif" font-size="15" fill="#334155">${bodyText}</text>
+          <line x1="24" y1="128" x2="576" y2="128" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="24" y="168" font-family="sans-serif" font-size="13" fill="#64748B">（内置示例错题，点击上方「拍照录题」可拍试卷并框选裁剪新题）</text>
+        </svg>
+      `;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
+    }
+
+    async function seedInitialQuestions() {
+      const demos = [
+        {
+          id: 'p_demo_1_' + Date.now(),
+          subject: '数学',
+          reason: '概念/公式不清',
+          status: '待攻克',
+          questionImg: createDemoSvgDataUrl('【数学】已知二次函数 y = ax² + bx + c 的图像顶点为 (1, -4)', '且经过点 (3, 0)，求该二次函数的解析式及与 x 轴的另一个交点坐标。'),
+          answerImg: '',
+          answerText: '1. 设顶点式 y = a(x - 1)² - 4；\n2. 代入 (3, 0) 得 4a - 4 = 0 ⇒ a = 1；\n3. 展开得 y = x² - 2x - 3，另一交点为 (-1, 0)。',
+          tag: '二次函数顶点式',
+          reflection: '看到顶点坐标优先设顶点式，计算更不易出错。',
+          createdAt: Date.now() - 1000
+        },
+        {
+          id: 'p_demo_2_' + Date.now(),
+          subject: '物理',
+          reason: '审题偏差',
+          status: '攻克中',
+          questionImg: createDemoSvgDataUrl('【物理】一物体在水平拉力 F = 10N 作用下匀速直线运动 5m', '若拉力突然撤去，物体由于惯性继续滑行 2m 停下，求全过程拉力做的功。'),
+          answerImg: '',
+          answerText: 'W = F × s = 10N × 5m = 50J。后 2m 靠惯性滑行时拉力已撤去，不做功。',
+          tag: '功的计算与惯性',
+          reflection: '做功必须同时满足有力且在力的方向上有位移。',
+          createdAt: Date.now() - 2000
+        },
+        {
+          id: 'p_demo_3_' + Date.now(),
+          subject: '英语',
+          reason: '粗心马虎',
+          status: '已掌握',
+          questionImg: createDemoSvgDataUrl('【英语】By the time we arrived at the station, the train ____ (leave).', 'A. left   B. has left   C. had left   D. was leaving'),
+          answerImg: '',
+          answerText: '选 C (had left)。by the time + 一般过去时从句，主句动作发生在“过去的过去”，用过去完成时。',
+          tag: '过去完成时标志词',
+          reflection: '看到 By the time 先判断主从句时态先后关系。',
+          createdAt: Date.now() - 3000
+        }
+      ];
+
+      for (const item of demos) {
+        await dbPut(item);
+      }
+      allQuestions = await dbGetAll();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-sage-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slateink text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-2 rounded-xl shadow-lg text-xs font-medium text-center transition-all duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+  </script>
+</body>
+</html>
