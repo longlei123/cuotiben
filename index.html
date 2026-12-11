@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>错题本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234A7C59'/%3E%3Cpath d='M16 7l7 3v7c0 4.5-3 7.5-7 8-4-.5-7-3.5-7-8v-7z' fill='white'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #F6F7F5;
+      color: #2B2B3D;
+      font-family: Inter, 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+    }
+    .wrap { width: 100%; max-width: 720px; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .logo {
+      width: 46px; height: 46px; border-radius: 14px; background: #4A7C59;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      box-shadow: 0 8px 20px rgba(74, 124, 89, .26);
+    }
+    .brand h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+    .brand p { margin: 3px 0 0; font-size: 12px; color: #78716C; }
+
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
+
+    .card {
+      display: block;
+      padding: 22px;
+      background: #fff;
+      border: 1px solid #E7E5E4;
+      border-radius: 20px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+      position: relative;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(43, 43, 61, .09); border-color: #C3DBC9; }
+    .card:active { transform: translateY(0); }
+
+    .card__icon {
+      width: 42px; height: 42px; border-radius: 13px; background: #F2F7F4;
+      display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+    .card p { margin: 0; font-size: 12.5px; line-height: 1.7; color: #78716C; }
+
+    .card__go {
+      margin-top: 16px; display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px; font-weight: 700; color: #4A7C59;
+    }
+    .badge {
+      position: absolute; top: 16px; right: 16px;
+      font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: #4A7C59; color: #fff; letter-spacing: .02em;
+    }
+
+    .foot {
+      margin-top: 22px; padding: 14px 18px; border-radius: 14px;
+      background: #F2F7F4; border: 1px solid #E1EDE6;
+      font-size: 12px; line-height: 1.75; color: #3B6648;
+    }
+    .foot strong { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </div>
+      <div>
+        <h1>错题本</h1>
+        <p>孩子电脑端 · 家长手机端 · 同一份数据</p>
+      </div>
+    </div>
+
+    <div class="cards">
+      <a class="card" href="./pc.html" id="card-pc">
+        <span class="badge" id="badge-pc" style="display:none">推荐</span>
+        <div class="card__icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="13" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+        </div>
+        <h2>孩子电脑端</h2>
+        <p>错题库、极速录题（Ctrl+V 直接粘贴截图）、卡片翻转自测、A4 双栏组卷打印</p>
+        <span class="card__go">进入电脑端 →</span>
+      </a>
+
+      <a class="card" href="./mobile.html" id="card-mobile">
+        <span class="badge" id="badge-mobile" style="display:none">推荐</span>
+        <div class="card__icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M11 18h2" />
+          </svg>
+        </div>
+        <h2>家长手机端</h2>
+        <p>学情监控看板、拍照框选录题、错题组卷、数据备份与恢复</p>
+        <span class="card__go">进入手机端 →</span>
+      </a>
+    </div>
+
+    <div class="foot">
+      <strong>两端共用同一个账号和同一份云端数据。</strong>
+      孩子在电脑上录的错题，家长手机登录后立刻能看到；家长拍下的错题，孩子电脑上也会出现。
+    </div>
+  </div>
+
+  <script>
+    // 按屏宽标出推荐入口，不做自动跳转，避免家长想看孩子端时被强制送走
+    (function () {
+      var isWide = window.matchMedia('(min-width: 900px)').matches
+      document.getElementById(isWide ? 'badge-pc' : 'badge-mobile').style.display = 'block'
+
+      // 把分享码带到子页面：站点首次访问必须带 sharecode，否则子页面会 403
+      var code = new URLSearchParams(location.search).get('sharecode')
+      if (code) {
+        var links = document.querySelectorAll('a.card')
+        for (var i = 0; i < links.length; i++) {
+          links[i].href = links[i].getAttribute('href') + '?sharecode=' + encodeURIComponent(code)
+        }
+      }
+    })()
+  </script>
+</body>
+</html>

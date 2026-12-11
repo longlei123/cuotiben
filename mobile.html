@@ -13,6 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- 引入 Lucide 图标库 -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 云服务 SDK（WorkBuddy 登录 + 云存储） -->
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="./cloud.js"></script>
 
   <script>
     tailwind.config = {
@@ -392,6 +395,22 @@
         </div>
       </div>
 
+      <!-- 账号与云端同步 -->
+      <div class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center shrink-0">
+            <i data-lucide="user-round" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 id="account-name" class="text-sm font-bold text-slateink truncate">已登录</h3>
+            <p id="account-sub" class="text-xs text-stone-500 mt-0.5 truncate">云端同步已开启</p>
+          </div>
+        </div>
+        <button type="button" onclick="CT.logout()" class="px-3 py-1.5 rounded-xl bg-stone-100 active:bg-stone-200 text-stone-600 text-xs font-semibold shrink-0 whitespace-nowrap">
+          退出
+        </button>
+      </div>
+
       <!-- 数据备份与恢复 -->
       <div class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs space-y-3">
         <div class="flex items-start gap-3">
@@ -400,7 +419,7 @@
           </div>
           <div class="flex-1">
             <h3 class="text-sm font-bold text-slateink">数据备份</h3>
-            <p class="text-xs text-stone-500 mt-0.5 leading-relaxed">错题存在本机浏览器里，清理缓存或换设备会丢失，建议定期导出备份</p>
+            <p class="text-xs text-stone-500 mt-0.5 leading-relaxed">错题已同步到云端。导出 JSON 可作为离线存档，也方便迁移到别的账号</p>
           </div>
         </div>
 
@@ -422,7 +441,7 @@
       <!-- 版本号展示 -->
       <div class="bg-white px-4 py-4 rounded-2xl border border-stone-200/70 shadow-2xs flex items-center justify-between text-xs text-stone-500">
         <span class="font-medium text-slateink">版本号</span>
-        <span class="font-mono bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg">v1.0.0</span>
+        <span class="font-mono bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg">v2.0.0 云端同步版</span>
       </div>
     </main>
 
@@ -554,67 +573,48 @@
     let currentCropTarget = 'question'; // 'question' | 'answer'
 
     // ==========================================
-    // 2. IndexedDB 同库存储引擎（与孩子端 Schema 一致）
+    // 2. 云端存储引擎（登录 + 跨设备同步，实现见 cloud.js）
     // ==========================================
-    const DB_NAME = 'SmartErrorBookDB';
-    const DB_VERSION = 1;
-    const STORE_NAME = 'questions';
-    let db = null;
-
-    function initDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const database = e.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = (e) => {
-          db = e.target.result;
-          resolve(db);
-        };
-        req.onerror = (e) => reject(e);
-      });
+    // 页面其余部分照旧调用这三个函数，底层已从 IndexedDB 换成云端存储。
+    async function dbGetAll() {
+      return await CT.getAll();
     }
 
-    function dbGetAll() {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).getAll();
-        req.onsuccess = () => {
-          const list = req.result || [];
-          list.sort((a, b) => b.createdAt - a.createdAt);
-          resolve(list);
-        };
-        req.onerror = () => reject(req.error);
-      });
+    async function dbPut(item) {
+      await CT.put(item);
     }
 
-    function dbPut(item) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const req = tx.objectStore(STORE_NAME).put(item);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function dbDelete(id) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const req = tx.objectStore(STORE_NAME).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
+    async function dbDelete(id) {
+      await CT.del(id);
     }
 
     // ==========================================
     // 3. 初始化与内置示例数据
     // ==========================================
     window.onload = async function () {
-      await initDB();
-      allQuestions = await dbGetAll();
+      // 登录门：未登录时 cloud.js 会渲染登录页并停在这里
+      const session = await CT.boot();
+      if (!session) return;
+
+      try {
+        allQuestions = await CT.loadAll();
+      } catch (e) {
+        allQuestions = [];
+        CT.tip('读取云端数据失败：' + (e && e.message ? e.message : e), 'error');
+      }
+
+      // 首次上云：把本机 IndexedDB 里的旧错题搬上去（只搬一次）
+      if (allQuestions.length === 0) {
+        try {
+          const moved = await CT.migrateLocalOnce();
+          if (moved > 0) {
+            allQuestions = await CT.getAll();
+            CT.tip(`已把本机 ${moved} 道错题同步到云端`);
+          }
+        } catch (e) {
+          /* 迁移失败不阻塞使用 */
+        }
+      }
 
       if (allQuestions.length === 0 && !localStorage.getItem('parent_mobile_seeded')) {
         await seedInitialQuestions();
@@ -625,8 +625,23 @@
       initLibrarySubjectBar();
       initCropBoxInteractions();
       refreshAllMobileViews();
+      renderAccountCard();
       lucide.createIcons();
+
+      // 签名地址过期后自动续签，续完把新数据刷回界面
+      CT.onRefreshed(function (list) {
+        allQuestions = list;
+        refreshAllMobileViews();
+      });
     };
+
+    function renderAccountCard() {
+      const user = CT.getUser();
+      const nameEl = document.getElementById('account-name');
+      const subEl = document.getElementById('account-sub');
+      if (nameEl) nameEl.textContent = (user && (user.name || user.email)) || '已登录';
+      if (subEl) subEl.textContent = (user && user.email) || '云端同步已开启';
+    }
 
     function refreshAllMobileViews() {
       renderMonitorDashboard();

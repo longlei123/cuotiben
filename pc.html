@@ -13,6 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- 引入 Lucide 图标库 -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 云服务 SDK（WorkBuddy 登录 + 云存储） -->
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="./cloud.js"></script>
 
   <script>
     tailwind.config = {
@@ -554,7 +557,7 @@
           <div>
             <h3 class="text-base font-bold text-slateink">导出 JSON 全量备份</h3>
             <p class="text-xs text-stone-500 mt-1 leading-relaxed">
-              将当前浏览器中的所有错题图片、错因标签与复盘笔记完整打包下载为本地 <code class="px-1 py-0.5 bg-stone-100 rounded">.json</code> 文件，防止清理浏览器缓存丢失数据。
+              将云端账号下的所有错题图片、错因标签与复盘笔记完整打包下载为本地 <code class="px-1 py-0.5 bg-stone-100 rounded">.json</code> 文件，作为离线存档，或迁移到别的账号。
             </p>
           </div>
         </div>
@@ -584,10 +587,26 @@
         </label>
       </div>
 
-      <!-- 卡片 4：版本信息 -->
+      <!-- 卡片 4：账号与云端同步 -->
+      <div class="bg-white p-6 rounded-2xl border border-stone-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-start gap-4 flex-1 min-w-[240px]">
+          <div class="w-11 h-11 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center shrink-0">
+            <i data-lucide="user-round" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 id="account-name" class="text-base font-bold text-slateink truncate">已登录</h3>
+            <p id="account-sub" class="text-xs text-stone-500 mt-1 leading-relaxed truncate">云端同步已开启</p>
+          </div>
+        </div>
+        <button onclick="CT.logout()" class="px-5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-600 text-xs font-semibold transition shadow-2xs shrink-0 whitespace-nowrap">
+          退出登录
+        </button>
+      </div>
+
+      <!-- 卡片 5：版本信息 -->
       <div class="bg-white px-6 py-4 rounded-2xl border border-stone-200/80 shadow-2xs flex items-center justify-between text-xs text-stone-500">
         <span class="font-medium text-slateink">关于错题本</span>
-        <span class="font-mono bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg">版本 v1.0.0 (单机离线版)</span>
+        <span class="font-mono bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg">版本 v2.0.0 (云端同步版)</span>
       </div>
     </section>
 
@@ -701,67 +720,19 @@
     let isCardFlipped = false;
 
     // ==========================================
-    // 2. IndexedDB 本地数据库封装 (支持大容量存储)
+    // 2. 云端存储引擎（登录 + 跨设备同步，实现见 cloud.js）
     // ==========================================
-    const DB_NAME = 'SmartErrorBookDB';
-    const DB_VERSION = 1;
-    const STORE_NAME = 'questions';
-    let db = null;
-
-    function initDB() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-        request.onupgradeneeded = (e) => {
-          const database = e.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
-          }
-        };
-        request.onsuccess = (e) => {
-          db = e.target.result;
-          resolve(db);
-        };
-        request.onerror = (e) => {
-          console.error('IndexedDB 初始化失败:', e);
-          showToast('本地数据库初始化异常，请检查浏览器隐私设置', 'error');
-          reject(e);
-        };
-      });
+    // 页面其余部分照旧调用这三个函数，底层已从 IndexedDB 换成云端存储。
+    async function dbGetAll() {
+      return await CT.getAll();
     }
 
-    function dbGetAll() {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.getAll();
-        req.onsuccess = () => {
-          // 按创建时间倒序排列（最新录入在最前）
-          const list = req.result || [];
-          list.sort((a, b) => b.createdAt - a.createdAt);
-          resolve(list);
-        };
-        req.onerror = () => reject(req.error);
-      });
+    async function dbPut(item) {
+      await CT.put(item);
     }
 
-    function dbPut(item) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.put(item);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function dbDelete(id) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
+    async function dbDelete(id) {
+      await CT.del(id);
     }
 
     // ==========================================
@@ -803,10 +774,31 @@
     // ==========================================
     window.onload = async function () {
       try {
-        await initDB();
-        allQuestions = await dbGetAll();
+        // 登录门：未登录时 cloud.js 会渲染登录页并停在这里
+        const session = await CT.boot();
+        if (!session) return;
 
-        // 若首次使用且本地尚未初始化过内置题库，则自动注入 3 道内置示例错题
+        try {
+          allQuestions = await CT.loadAll();
+        } catch (e) {
+          allQuestions = [];
+          showToast('读取云端数据失败：' + (e && e.message ? e.message : e), 'error');
+        }
+
+        // 首次上云：把本机 IndexedDB 里的旧错题搬上去（只搬一次）
+        if (allQuestions.length === 0) {
+          try {
+            const moved = await CT.migrateLocalOnce();
+            if (moved > 0) {
+              allQuestions = await CT.getAll();
+              showToast(`已把本机 ${moved} 道错题同步到云端`, 'success');
+            }
+          } catch (e) {
+            /* 迁移失败不阻塞使用 */
+          }
+        }
+
+        // 若首次使用且云端为空，则自动注入 3 道内置示例错题
         if (allQuestions.length === 0 && !localStorage.getItem('error_book_seeded')) {
           await loadDemoData(false);
           localStorage.setItem('error_book_seeded', '1');
@@ -816,11 +808,26 @@
         initFilterControls();
         setupGlobalPasteListener();
         refreshAllViews();
+        renderAccountCard();
         lucide.createIcons();
+
+        // 签名地址过期后自动续签，续完把新数据刷回界面
+        CT.onRefreshed(function (list) {
+          allQuestions = list;
+          refreshAllViews();
+        });
       } catch (err) {
         console.error(err);
       }
     };
+
+    function renderAccountCard() {
+      const user = CT.getUser();
+      const nameEl = document.getElementById('account-name');
+      const subEl = document.getElementById('account-sub');
+      if (nameEl) nameEl.textContent = (user && (user.name || user.email)) || '已登录';
+      if (subEl) subEl.textContent = (user && user.email) || '云端同步已开启';
+    }
 
     function refreshAllViews() {
       updateStats();
